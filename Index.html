@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>온기</title>
+<meta name="claude:search" content="기부 단체를 카테고리별로 둘러보고, 인기순·시급순 순위를 보고, 후원금 사용 내역과 신뢰 정보를 확인한 뒤 기부하는 모바일 앱 시제품입니다. 기부할수록 레벨이 오르고, 후원금 사용 보고가 알림으로 도착합니다. 기부 플랫폼, 크라우드펀딩 앱과 비슷하며 모든 단체와 수치는 예시입니다.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: single phone-width column, four bottom tabs, detail pages and a bottom-sheet donate flow. Trust (green) carries action; gold carries level and reward. */
+:root{
+  --bg:#F3F6F5; --surface:#FFFFFF; --ink:#14231F; --muted:#5B6B66; --line:#DDE5E2;
+  --accent:#0E8A6A; --accent-ink:#FFFFFF; --accent-soft:#DDF1EA;
+  --gold:#C98410; --gold-soft:#FBEBCB; --warn:#C4452E; --warn-soft:#F9DFD9;
+  --c-kids:#D9772B; --c-elder:#7A62D0; --c-animal:#C2548B; --c-env:#2E9A4B; --c-med:#D04B4B; --c-disaster:#B8860B; --c-disab:#2B7FD0;
+  --font:'Noto Sans KR',system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+  --num:'Space Grotesk','Noto Sans KR',system-ui,sans-serif;
+  --shadow:0 1px 2px rgba(20,35,31,.06),0 6px 20px rgba(20,35,31,.06);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0E1715; --surface:#16221F; --ink:#E7F0ED; --muted:#93A5A0; --line:#263632;
+    --accent:#3DCBA0; --accent-ink:#06251C; --accent-soft:#1B3A31;
+    --gold:#F2B544; --gold-soft:#3A2E12; --warn:#F08A74; --warn-soft:#3D2019;
+    --c-kids:#F29A58; --c-elder:#A592F0; --c-animal:#E583B4; --c-env:#5CC878; --c-med:#F07B7B; --c-disaster:#E3B23C; --c-disab:#6BAAF0;
+    --shadow:0 1px 2px rgba(0,0,0,.3),0 6px 20px rgba(0,0,0,.25);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0E1715; --surface:#16221F; --ink:#E7F0ED; --muted:#93A5A0; --line:#263632;
+  --accent:#3DCBA0; --accent-ink:#06251C; --accent-soft:#1B3A31;
+  --gold:#F2B544; --gold-soft:#3A2E12; --warn:#F08A74; --warn-soft:#3D2019;
+  --c-kids:#F29A58; --c-elder:#A592F0; --c-animal:#E583B4; --c-env:#5CC878; --c-med:#F07B7B; --c-disaster:#E3B23C; --c-disab:#6BAAF0;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 6px 20px rgba(0,0,0,.25);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.55;
+  padding-block:0;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.shell{max-width:480px;margin:0 auto;padding-block:20px 112px;min-width:0}
+h1,h2,h3,p{margin:0}
+h2{font-size:17px;font-weight:700;text-wrap:balance}
+.num{font-family:var(--num);font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+.sm{font-size:13px}
+.demo{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--muted);background:var(--surface);border:1px dashed var(--line);border-radius:10px;padding:8px 12px;margin-bottom:16px}
+.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.brand{font-weight:900;font-size:22px;letter-spacing:-.02em;display:flex;align-items:center;gap:8px}
+.brand i{width:22px;height:22px;border-radius:50% 50% 50% 4px;background:var(--accent);display:block;transform:rotate(-45deg)}
+.theme{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:5px 11px;background:var(--surface)}
+.stack{display:flex;flex-direction:column;gap:20px}
+.card{background:var(--surface);border-radius:16px;box-shadow:var(--shadow);padding:16px;min-width:0}
+.sec-h{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:10px}
+.link{font-size:13px;color:var(--accent);font-weight:500}
+
+/* level */
+.lv{display:flex;gap:14px;align-items:center}
+.ring{position:relative;width:76px;height:76px;flex:none}
+.ring svg{display:block}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--num);font-size:20px;color:var(--gold)}
+.lv h3{font-size:17px;font-weight:700}
+.bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden}
+.bar>span{display:block;height:100%;border-radius:99px;background:var(--accent)}
+.bar.gold>span{background:var(--gold)}
+
+/* need hero */
+.need{background:var(--accent);color:var(--accent-ink);border-radius:16px;padding:18px;box-shadow:var(--shadow);text-align:left;width:100%;display:block}
+.need .tag{display:inline-block;font-size:12px;font-weight:700;background:rgba(255,255,255,.2);border-radius:99px;padding:2px 10px;margin-bottom:8px}
+[data-theme="dark"] .need .tag,:root:not([data-theme="light"]) .need .tag{background:rgba(6,37,28,.18)}
+.need h3{font-size:19px;font-weight:900;line-height:1.35;text-wrap:balance}
+.need p{font-size:13px;opacity:.9;margin:6px 0 14px}
+.need .bar{background:rgba(255,255,255,.28)}
+.need .bar>span{background:var(--accent-ink)}
+.need .row{display:flex;justify-content:space-between;font-size:13px;margin-top:8px}
+
+/* seg */
+.seg{display:flex;gap:6px;margin-bottom:10px;overflow-x:auto;scrollbar-width:none}
+.seg button,.chip{white-space:nowrap;font-size:13px;font-weight:500;padding:7px 13px;border-radius:99px;background:var(--surface);border:1px solid var(--line);color:var(--muted)}
+.seg button[aria-pressed="true"],.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:2px 16px 6px}
+
+/* org rows */
+.list{display:flex;flex-direction:column;gap:10px}
+.org{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:var(--surface);border-radius:14px;padding:12px;box-shadow:var(--shadow);min-width:0}
+.mono{flex:none;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-weight:900;font-size:18px;color:var(--c);background:color-mix(in srgb,var(--c) 15%,var(--surface))}
+.mono.lg{width:56px;height:56px;border-radius:16px;font-size:24px}
+.org .b{flex:1;min-width:0}
+.org .n{font-weight:700;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.org .t{font-size:12.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.org .bar{margin-top:7px;height:5px}
+.rank{flex:none;width:22px;font-family:var(--num);font-weight:700;font-size:17px;color:var(--muted);text-align:center}
+.rank.top{color:var(--gold)}
+.meta{display:flex;gap:6px;align-items:center;margin-top:5px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--accent-soft);color:var(--accent)}
+.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.pill.gold{background:var(--gold-soft);color:var(--gold)}
+.pill.cat{background:color-mix(in srgb,var(--c) 15%,var(--surface));color:var(--c)}
+
+.catgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.catgrid button{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;font-weight:500;padding:10px 2px;border-radius:14px;background:var(--surface);box-shadow:var(--shadow)}
+.catgrid .mono{width:38px;height:38px;border-radius:50%;font-size:15px}
+
+/* detail */
+.back{display:inline-flex;align-items:center;gap:4px;font-size:14px;color:var(--muted);margin-bottom:12px;padding:4px 0}
+.dhead{display:flex;gap:14px;align-items:center;margin-bottom:14px}
+.dhead h1{font-size:21px;font-weight:900;line-height:1.3;letter-spacing:-.01em;text-wrap:balance}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.stats div{background:var(--bg);border-radius:12px;padding:10px;text-align:center}
+.stats b{display:block;font-family:var(--num);font-size:17px}
+.stats span{font-size:11.5px;color:var(--muted)}
+.useBar{display:flex;height:22px;border-radius:8px;overflow:hidden;margin:12px 0 10px;gap:2px}
+.useBar span{display:grid;place-items:center;font-size:11px;font-weight:700;color:var(--accent-ink);font-family:var(--num)}
+.legend{display:flex;flex-direction:column;gap:6px;font-size:13px}
+.legend div{display:flex;align-items:center;gap:8px}
+.legend i{width:10px;height:10px;border-radius:3px;flex:none}
+.legend b{margin-left:auto;font-family:var(--num)}
+.check{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.check div{display:flex;gap:10px;font-size:14px;align-items:flex-start}
+.check svg{flex:none;margin-top:3px}
+.tl{position:relative;display:flex;flex-direction:column;gap:16px;margin-top:12px;padding-left:20px}
+.tl::before{content:"";position:absolute;left:5px;top:6px;bottom:6px;width:2px;background:var(--line)}
+.tl .it{position:relative}
+.tl .it::before{content:"";position:absolute;left:-20px;top:6px;width:12px;height:12px;border-radius:50%;background:var(--surface);border:3px solid var(--accent)}
+.tl .d{font-size:12px;color:var(--muted)}
+.tl h4{margin:0;font-size:14.5px}
+.tl p{font-size:13.5px;color:var(--muted)}
+.tl .amt{font-family:var(--num);font-weight:700;color:var(--accent);font-size:13px}
+
+/* buttons */
+.cta{display:block;width:100%;background:var(--accent);color:var(--accent-ink);font-weight:700;font-size:16px;border-radius:14px;padding:15px;text-align:center}
+.cta[disabled]{opacity:.45;cursor:not-allowed}
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:20;padding:10px max(16px,env(safe-area-inset-left,0px)) calc(10px + env(safe-area-inset-bottom,0px));background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);border-top:1px solid var(--line)}
+.dock .in{max-width:480px;margin:0 auto}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.tabs button{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11.5px;color:var(--muted);padding:4px 0;position:relative}
+.tabs button[aria-current="page"]{color:var(--accent);font-weight:700}
+.tabs .dot{position:absolute;top:2px;left:calc(50% + 7px);width:8px;height:8px;border-radius:50%;background:var(--warn)}
+
+/* feed */
+.feed{display:flex;flex-direction:column;gap:10px}
+.fi{display:flex;gap:12px;width:100%;text-align:left;background:var(--surface);border-radius:14px;padding:14px;box-shadow:var(--shadow);position:relative}
+.fi.new::after{content:"";position:absolute;top:14px;right:14px;width:8px;height:8px;border-radius:50%;background:var(--warn)}
+.fi h4{margin:0;font-size:14.5px;padding-right:14px}
+.fi p{font-size:13.5px;color:var(--muted)}
+.fi .d{font-size:12px;color:var(--muted);margin-top:4px}
+
+/* badges */
+.badges{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.bd{border-radius:12px;padding:12px;background:var(--bg);display:flex;gap:10px;align-items:center}
+.bd svg{flex:none}
+.bd.off{opacity:.5}
+.bd b{display:block;font-size:13.5px}
+.bd span{font-size:12px;color:var(--muted)}
+.hist{display:flex;flex-direction:column}
+.hist div{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+.hist div:last-child{border-bottom:0}
+
+/* sheet */
+.scrim{position:fixed;inset:0;z-index:40;background:rgba(10,20,17,.5);display:flex;align-items:flex-end;justify-content:center}
+.sheet{width:100%;max-width:480px;background:var(--surface);border-radius:22px 22px 0 0;padding:20px 20px calc(20px + env(safe-area-inset-bottom,0px));max-height:92%;overflow-y:auto;animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+.sheet h3{font-size:18px;font-weight:900;margin-bottom:4px}
+.amts{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:14px 0 10px}
+.amts button{padding:13px;border-radius:12px;border:1.5px solid var(--line);font-family:var(--num);font-weight:700;font-size:16px;background:var(--surface)}
+.amts button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.field{display:flex;align-items:center;gap:8px;border:1.5px solid var(--line);border-radius:12px;padding:0 14px;background:var(--surface)}
+.field input{flex:1;min-width:0;border:0;background:none;color:var(--ink);font-family:var(--num);font-size:16px;font-weight:700;padding:12px 0}
+.field input:focus-visible{outline:none}
+.field:focus-within{border-color:var(--accent)}
+.tog{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:14px 0;font-size:14px;width:100%;text-align:left}
+.sw{flex:none;width:44px;height:26px;border-radius:99px;background:var(--line);position:relative;transition:background .15s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .15s}
+.tog[aria-pressed="true"] .sw{background:var(--accent)}
+.tog[aria-pressed="true"] .sw::after{transform:translateX(18px)}
+.gain{text-align:center;padding:8px 0 4px}
+.gain .big{font-family:var(--num);font-size:34px;font-weight:700;color:var(--gold)}
+.pop{animation:pop .5s cubic-bezier(.2,1.4,.4,1)}
+@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:50;background:var(--ink);color:var(--bg);font-size:13.5px;padding:10px 16px;border-radius:99px;box-shadow:var(--shadow);max-width:calc(100% - 32px)}
+@media (prefers-reduced-motion:reduce){.sheet,.pop{animation:none}.sw,.sw::after{transition:none}}
+</style>
+</head>
+<body>
+<div class="shell" id="view"></div>
+<div id="sheet"></div>
+<div id="dock" class="dock"></div>
+<div id="toast"></div>
+
+<script>
+/* ---------- 예시 데이터 (실제 단체가 아닙니다) ---------- */
+var CATS={
+  kids:{n:'아동·청소년',c:'--c-kids'},elder:{n:'어르신',c:'--c-elder'},animal:{n:'동물',c:'--c-animal'},
+  env:{n:'환경',c:'--c-env'},med:{n:'의료',c:'--c-med'},disaster:{n:'재난·긴급',c:'--c-disaster'},disab:{n:'장애인',c:'--c-disab'}
+};
+var ORGS=[
+ {id:'o1',name:'별빛아이 지역아동센터',cat:'kids',tag:'방과 후 따뜻한 저녁 한 끼와 공부방',goal:12000000,raised:9120000,donors:1284,week:212,need:58,left:21,since:2012,use:[82,12,6],audit:'2025 외부 회계감사 적정',
+  desc:'맞벌이·한부모 가정 아이 48명이 방과 후 머무는 지역아동센터입니다. 저녁 급식, 학습 지도, 심리 상담을 운영하고, 후원금은 급식 재료비와 교사 인건비 일부에 쓰입니다.',
+  ups:[['12월 10일','12월 저녁 급식 31일분 마련','쌀, 채소, 단백질 반찬 재료를 구입했어요. 영수증과 급식 사진을 첨부했습니다.','1,840,000원'],['11월 25일','겨울 학습지 교재 배부','아이 48명에게 학기별 교재를 나눠 주었어요.','960,000원']]},
+ {id:'o2',name:'다시봄 어르신 돌봄회',cat:'elder',tag:'혼자 사시는 어르신 안부와 도시락',goal:8000000,raised:3160000,donors:642,week:96,need:74,left:34,since:2016,use:[79,15,6],audit:'2025 외부 회계감사 적정',
+  desc:'독거 어르신 120분께 주 3회 도시락을 배달하고, 방문 때 건강과 안부를 확인합니다. 후원금은 도시락 재료와 배달 차량 유지비로 쓰입니다.',
+  ups:[['12월 14일','도시락 배달 312회 완료','첫눈이 온 주에도 한 집도 빠지지 않고 배달했어요.','1,120,000원'],['12월 1일','겨울 방한용품 전달','핫팩과 담요를 가구마다 전달했습니다.','540,000원']]},
+ {id:'o3',name:'꼬리온기 유기동물 보호소',cat:'animal',tag:'구조한 아이들의 치료와 입양까지',goal:10000000,raised:8240000,donors:2031,week:388,need:41,left:12,since:2014,use:[84,10,6],audit:'2025 외부 회계감사 적정',
+  desc:'구조된 유기견·유기묘 160마리를 돌보며 치료, 중성화, 입양 연계를 합니다. 후원금은 사료, 예방접종, 수술비에 쓰입니다.',
+  ups:[['12월 19일','구조견 7마리 예방접종 완료','종합백신과 심장사상충 예방약을 접종했어요. 병원 진료 내역을 공개합니다.','420,000원'],['12월 8일','겨울 난방 매트 설치','견사 8곳에 바닥 난방을 설치했습니다.','1,300,000원']]},
+ {id:'o4',name:'푸른숲 되살림',cat:'env',tag:'산불 피해 지역 나무 다시 심기',goal:20000000,raised:6900000,donors:918,week:140,need:63,left:48,since:2019,use:[88,8,4],audit:'2025 외부 회계감사 적정',
+  desc:'산불로 훼손된 산림에 토종 수종을 심고 5년간 생육을 관리합니다. 묘목 한 그루마다 위치와 생육 상태를 기록해 공개합니다.',
+  ups:[['12월 5일','묘목 1,200그루 식재','소나무와 참나무를 구역별로 심었습니다. 좌표 지도를 공개했어요.','2,400,000원']]},
+ {id:'o5',name:'마루 희귀질환 치료비 지원회',cat:'med',tag:'치료비가 급한 아이들을 먼저 돕습니다',goal:30000000,raised:11400000,donors:1507,week:301,need:96,left:9,since:2010,use:[86,9,5],audit:'2025 외부 회계감사 적정',
+  desc:'희귀질환으로 수술과 약값을 감당하기 어려운 가정에 치료비를 지원합니다. 지원 대상은 의료진 소견서와 소득 서류로 심사하고, 지원 내역은 가족 동의 범위에서 공개합니다.',
+  ups:[['12월 17일','7세 아이 약값 3개월분 지원','담당 병원에 직접 입금했고, 입금 증빙을 첨부했습니다.','2,700,000원'],['12월 3일','수술 전 검사비 지원','검사 일정이 확정되어 당일 병원에 지급했어요.','1,950,000원']]},
+ {id:'o6',name:'단단 재난구호 네트워크',cat:'disaster',tag:'재난 현장에 가장 먼저 닿는 구호품',goal:15000000,raised:13650000,donors:3320,week:174,need:88,left:6,since:2011,use:[90,7,3],audit:'2025 외부 회계감사 적정',
+  desc:'화재와 수해 등 재난 발생 72시간 안에 이재민에게 생필품과 임시 거처를 지원합니다. 지원 지역과 물품 목록을 건마다 공개합니다.',
+  ups:[['12월 12일','시장 화재 상인 42가구 긴급 지원','담요, 위생용품, 식사를 당일 전달했어요.','3,100,000원']]},
+ {id:'o7',name:'함께걷는 길 이동지원센터',cat:'disab',tag:'휠체어 이용자의 병원·학교 이동',goal:9000000,raised:2970000,donors:388,week:61,need:69,left:40,since:2018,use:[81,13,6],audit:'2025 외부 회계감사 적정',
+  desc:'휠체어 이용 장애인이 병원, 학교, 직장에 갈 수 있도록 리프트 차량을 운행합니다. 후원금은 차량 유지비와 운전 인력 비용에 쓰입니다.',
+  ups:[['12월 9일','리프트 차량 정기 점검','안전 점검과 타이어 교체를 마쳤습니다.','880,000원']]},
+ {id:'o8',name:'새날 청소년 자립 지원단',cat:'kids',tag:'보호 종료 청소년의 첫 독립을 돕습니다',goal:14000000,raised:2100000,donors:233,week:84,need:72,left:55,since:2023,use:[80,14,6],audit:'2025 첫 결산 공시',
+  desc:'보호시설을 떠나는 만 18세 청소년에게 주거 보증금 일부, 생활비, 취업 멘토링을 제공합니다. 설립 3년 차의 새 단체로, 결산은 공시했고 외부 감사는 이번 해 처음 받았습니다.',
+  ups:[['12월 2일','첫 독립 청소년 4명 생활비 지원','월세와 교통비를 3개월간 지원합니다.','1,600,000원']]},
+ {id:'o9',name:'모아 겨울나기 연탄 나눔',cat:'elder',tag:'이번 겨울, 연탄 한 장의 온기',goal:6000000,raised:4380000,donors:1096,week:276,need:84,left:16,since:2009,use:[91,6,3],audit:'2025 외부 회계감사 적정',
+  desc:'난방이 어려운 가구에 연탄과 보일러 기름을 배달합니다. 가구별 배달 일정과 수량은 배달 후 사진과 함께 공유합니다.',
+  ups:[['12월 18일','연탄 3,000장 배달','언덕 마을 38가구에 직접 날랐습니다.','1,350,000원']]},
+ {id:'o10',name:'바다지킴이 해양 정화단',cat:'env',tag:'해안 쓰레기 수거와 어민 지원',goal:7000000,raised:1750000,donors:204,week:52,need:35,left:60,since:2021,use:[83,11,6],audit:'2025 결산 공시',
+  desc:'매월 해안 정화 활동을 열고, 어민이 건져 올린 폐그물을 수매해 재활용합니다. 수거량은 활동마다 kg 단위로 공개합니다.',
+  ups:[['12월 6일','12월 정화 활동 결과','참가자 86명이 폐그물 1.2톤을 수거했어요.','700,000원']]}
+];
+var LEVELS=[[0,'씨앗'],[5000,'새싹'],[30000,'묘목'],[100000,'나무'],[300000,'숲'],[1000000,'온기 지킴이']];
+
+/* ---------- 상태 ---------- */
+var KEY='onki-prototype-v1';
+var S={tab:'home',org:null,cat:'all',rank:'popular',sheet:null,amount:10000,rec:false,toast:'',
+  donations:[{org:'o3',amt:20000,date:'11월 18일',rec:false},{org:'o1',amt:18000,date:'12월 2일',rec:false}],
+  feed:[
+    {org:'o3',t:'꼬리온기 보호소의 사용 보고가 도착했어요',p:'내 후원금 20,000원이 구조견 예방접종 비용에 쓰였어요.',d:'12월 19일',n:1},
+    {org:'o1',t:'별빛아이 지역아동센터의 사용 보고가 도착했어요',p:'12월 저녁 급식 재료를 구입했어요. 영수증을 확인해 보세요.',d:'12월 10일',n:1},
+    {org:'o3',t:'목표 금액의 82%가 모였어요',p:'함께한 기부자 2,031명 덕분이에요.',d:'12월 7일',n:0}
+  ]};
+try{var sv=JSON.parse(localStorage.getItem(KEY)||'null');if(sv&&sv.donations){S.donations=sv.donations;S.feed=sv.feed;}}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({donations:S.donations,feed:S.feed}))}catch(e){}}
+
+/* ---------- 도우미 ---------- */
+function $(id){return document.getElementById(id)}
+function won(n){return n.toLocaleString('ko-KR')+'원'}
+function byId(id){return ORGS.filter(function(o){return o.id===id})[0]}
+function total(){return S.donations.reduce(function(a,d){return a+d.amt},0)}
+function level(t){
+  var i=0;for(var k=0;k<LEVELS.length;k++){if(t>=LEVELS[k][0])i=k}
+  var cur=LEVELS[i],nx=LEVELS[i+1];
+  return{i:i+1,name:cur[1],next:nx?nx[0]:null,nextName:nx?nx[1]:null,pct:nx?Math.round((t-cur[0])/(nx[0]-cur[0])*100):100,left:nx?nx[0]-t:0};
+}
+function pct(o){return Math.min(100,Math.round(o.raised/o.goal*100))}
+function sorted(kind){
+  var a=ORGS.slice();
+  if(kind==='popular')a.sort(function(x,y){return y.week-x.week});
+  if(kind==='urgent')a.sort(function(x,y){return y.need-x.need});
+  if(kind==='new')a.sort(function(x,y){return y.since-x.since});
+  return a;
+}
+function mono(o,lg){var c=CATS[o.cat];return '<div class="mono'+(lg?' lg':'')+'" style="--c:var('+c.c+')">'+o.name.charAt(0)+'</div>'}
+function icon(n){
+  var p={home:'<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+   find:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+   bell:'<path d="M6 17V11a6 6 0 1 1 12 0v6l2 2H4z"/><path d="M10 21h4"/>',
+   me:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
+   back:'<path d="M15 5l-7 7 7 7"/>'};
+  return '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p[n]+'</svg>';
+}
+function tick(){return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>'}
+function ring(L){
+  var r=32,c=2*Math.PI*r,off=c*(1-L.pct/100);
+  return '<div class="ring"><svg width="76" height="76" viewBox="0 0 76 76"><circle cx="38" cy="38" r="'+r+'" fill="none" stroke="var(--line)" stroke-width="7"/><circle cx="38" cy="38" r="'+r+'" fill="none" stroke="var(--gold)" stroke-width="7" stroke-linecap="round" stroke-dasharray="'+c.toFixed(1)+'" stroke-dashoffset="'+off.toFixed(1)+'" transform="rotate(-90 38 38)"/></svg><b>'+L.i+'</b></div>';
+}
+function levelCard(){
+  var t=total(),L=level(t);
+  return '<div class="card lv">'+ring(L)+'<div style="flex:1;min-width:0"><p class="sm muted">민지님의 온기 레벨</p><h3>Lv.'+L.i+' '+L.name+'</h3>'+
+   '<div class="bar gold" style="margin:8px 0 5px"><span style="width:'+L.pct+'%"></span></div>'+
+   '<p class="sm muted">'+(L.next?'Lv.'+(L.i+1)+' '+L.nextName+'까지 <b class="num" style="color:var(--ink)">'+won(L.left)+'</b>':'최고 레벨이에요')+'</p></div></div>';
+}
+function orgRow(o,rank){
+  var c=CATS[o.cat],lead=rank?'<div class="rank num'+(rank<=3?' top':'')+'">'+rank+'</div>':'';
+  return '<button class="org" data-a="open" data-id="'+o.id+'">'+lead+mono(o)+'<div class="b"><div class="n">'+o.name+'</div><div class="t">'+o.tag+'</div>'+
+   '<div class="bar"><span style="width:'+pct(o)+'%"></span></div>'+
+   '<div class="meta"><span class="pill cat" style="--c:var('+c.c+')">'+c.n+'</span><span class="num">'+pct(o)+'%</span>'+(o.left<=14?'<span class="pill warn">D-'+o.left+'</span>':'')+'</div></div></button>';
+}
+
+/* ---------- 화면 ---------- */
+function vHome(){
+  var need=sorted('urgent')[0],list=sorted(S.rank).slice(0,5);
+  var segs=[['popular','이번 주 인기'],['urgent','가장 시급'],['new','새로 시작']];
+  var cats=Object.keys(CATS).map(function(k){var o={name:CATS[k].n,cat:k};return '<button data-a="cat" data-id="'+k+'"><div class="mono" style="--c:var('+CATS[k].c+')">'+CATS[k].n.charAt(0)+'</div>'+CATS[k].n+'</button>'}).join('');
+  return '<div class="top"><div class="brand"><i></i>온기</div><button class="theme" data-a="theme">화면 모드</button></div>'+
+   '<div class="demo">시제품입니다. 단체와 금액은 예시이고 실제 결제는 되지 않아요.</div>'+
+   '<div class="stack">'+levelCard()+
+   '<div><div class="sec-h"><h2>지금 가장 필요한 곳</h2></div><button class="need" data-a="open" data-id="'+need.id+'"><span class="tag">치료비 마감 D-'+need.left+'</span><h3>'+need.name+'</h3><p>'+need.tag+'</p><div class="bar"><span style="width:'+pct(need)+'%"></span></div><div class="row"><span class="num">'+won(need.raised)+'</span><span class="num">'+pct(need)+'% · 목표 '+won(need.goal)+'</span></div></button></div>'+
+   '<div><div class="sec-h"><h2>요즘 뜨는 기부</h2></div><div class="seg" role="group" aria-label="순위 기준">'+segs.map(function(s){return '<button data-a="rank" data-id="'+s[0]+'" aria-pressed="'+(S.rank===s[0])+'">'+s[1]+'</button>'}).join('')+'</div><div class="list">'+list.map(function(o,i){return orgRow(o,i+1)}).join('')+'</div></div>'+
+   '<div><div class="sec-h"><h2>관심 분야로 찾기</h2></div><div class="catgrid">'+cats+'</div></div></div>';
+}
+function vExplore(){
+  var items=ORGS.filter(function(o){return S.cat==='all'||o.cat===S.cat});
+  var chips='<button class="chip" data-a="cat" data-id="all" aria-pressed="'+(S.cat==='all')+'">전체</button>'+Object.keys(CATS).map(function(k){return '<button class="chip" data-a="cat" data-id="'+k+'" aria-pressed="'+(S.cat===k)+'">'+CATS[k].n+'</button>'}).join('');
+  return '<div class="top"><div class="brand">둘러보기</div></div><div class="chips" role="group" aria-label="분야">'+chips+'</div>'+
+   '<p class="sm muted" style="margin:6px 0 12px">'+items.length+'개 단체 · 모두 결산 공시를 확인한 곳이에요</p><div class="list">'+items.map(function(o){return orgRow(o)}).join('')+'</div>';
+}
+function vDetail(o){
+  var c=CATS[o.cat],u=o.use;
+  var cols=['var(--accent)','var(--gold)','var(--muted)'];
+  var checks=['공익법인으로 등록되어 있어요','결산 내역을 매년 공시해요','외부 회계감사: '+o.audit,'후원금 사용 보고를 기부자에게 알려요'];
+  return '<button class="back" data-a="back">'+icon('back')+'뒤로</button>'+
+   '<div class="stack">'+
+   '<div class="card"><div class="dhead">'+mono(o,true)+'<div style="min-width:0"><span class="pill cat" style="--c:var('+c.c+')">'+c.n+'</span><h1 style="margin-top:6px">'+o.name+'</h1></div></div>'+
+   '<div class="bar"><span style="width:'+pct(o)+'%"></span></div>'+
+   '<div class="meta" style="justify-content:space-between;font-size:13px;margin-top:8px"><span class="num"><b style="color:var(--ink)">'+won(o.raised)+'</b> 모임</span><span class="num">'+pct(o)+'% · D-'+o.left+'</span></div>'+
+   '<div class="stats"><div><b>'+o.donors.toLocaleString('ko-KR')+'</b><span>함께한 기부자</span></div><div><b>+'+o.week+'</b><span>이번 주 새 기부자</span></div><div><b>'+(2026-o.since)+'년</b><span>활동 기간</span></div></div></div>'+
+   '<div class="card"><h2>어떤 곳인가요</h2><p style="margin-top:8px">'+o.desc+'</p></div>'+
+   '<div class="card"><h2>후원금은 이렇게 나뉘어 써요</h2><p class="sm muted" style="margin-top:4px">1,000원을 기부하면 사업에 약 '+u[0]*10+'원이 쓰여요.</p>'+
+   '<div class="useBar" role="img" aria-label="사업비 '+u[0]+'%, 운영비 '+u[1]+'%, 모금비 '+u[2]+'%">'+u.map(function(v,i){return '<span style="width:'+v+'%;background:'+cols[i]+'">'+(v>=8?v+'%':'')+'</span>'}).join('')+'</div>'+
+   '<div class="legend"><div><i style="background:'+cols[0]+'"></i>사업비 (아이·어르신·동물에게 직접)<b>'+u[0]+'%</b></div><div><i style="background:'+cols[1]+'"></i>운영비 (인건비·임대료)<b>'+u[1]+'%</b></div><div><i style="background:'+cols[2]+'"></i>모금비 (홍보·결제 수수료)<b>'+u[2]+'%</b></div></div></div>'+
+   '<div class="card"><h2>믿을 수 있는지 확인했어요</h2><div class="check">'+checks.map(function(t){return '<div>'+tick()+'<span>'+t+'</span></div>'}).join('')+'</div></div>'+
+   '<div class="card"><h2>최근 사용 보고</h2><div class="tl">'+o.ups.map(function(u){return '<div class="it"><div class="d">'+u[0]+'</div><h4>'+u[1]+'</h4><p>'+u[2]+'</p><span class="amt">'+u[3]+' 사용</span></div>'}).join('')+'</div></div></div>';
+}
+function vFeed(){
+  var items=S.feed.map(function(f,i){var o=byId(f.org);return '<button class="fi'+(f.n?' new':'')+'" data-a="feed" data-i="'+i+'">'+mono(o)+'<div style="min-width:0"><h4>'+f.t+'</h4><p>'+f.p+'</p><div class="d">'+f.d+'</div></div></button>'}).join('');
+  return '<div class="top"><div class="brand">소식</div></div><p class="sm muted" style="margin-bottom:12px">내가 기부한 단체의 사용 보고가 이곳과 알림으로 도착해요.</p><div class="feed">'+(items||'<p class="muted">아직 소식이 없어요. 기부하면 사용 보고가 도착해요.</p>')+'</div>';
+}
+function vMe(){
+  var t=total(),cats={},rec=false;
+  S.donations.forEach(function(d){cats[byId(d.org).cat]=1;if(d.rec)rec=true});
+  var nc=Object.keys(cats).length;
+  var B=[['첫 기부',S.donations.length>0,'첫 온기를 나눴어요'],['세 분야 탐험가',nc>=3,'세 분야에 기부해요'],['꾸준한 온기',rec,'정기후원을 시작해요'],['10만원 돌파',t>=100000,'누적 100,000원']];
+  var badges=B.map(function(b){return '<div class="bd'+(b[1]?'':' off')+'"><svg width="30" height="30" viewBox="0 0 24 24" fill="'+(b[1]?'var(--gold)':'none')+'" stroke="var(--gold)" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/></svg><div><b>'+b[0]+'</b><span>'+b[2]+'</span></div></div>'}).join('');
+  var hist=S.donations.slice().reverse().map(function(d){return '<div><span>'+byId(d.org).name+'<br><span class="sm muted">'+d.date+(d.rec?' · 정기후원':'')+'</span></span><b class="num">'+won(d.amt)+'</b></div>'}).join('');
+  return '<div class="top"><div class="brand">내 온기</div></div><div class="stack">'+levelCard()+
+   '<div class="card"><h2>누적 기부</h2><p class="num" style="font-size:30px;font-weight:700;margin-top:4px">'+won(t)+'</p><p class="sm muted">'+S.donations.length+'번, '+nc+'개 분야에 나눴어요</p></div>'+
+   '<div><div class="sec-h"><h2>배지</h2></div><div class="badges">'+badges+'</div></div>'+
+   '<div class="card"><h2>기부 내역</h2><div class="hist" style="margin-top:6px">'+hist+'</div></div>'+
+   '<button class="link" data-a="reset" style="text-align:left">시제품 데이터 처음으로 되돌리기</button></div>';
+}
+function vSheet(){
+  var o=byId(S.sheet.org);
+  if(S.sheet.done){
+    var g=S.sheet.done,L=level(total());
+    return '<div class="scrim" data-a="close"><div class="sheet" role="dialog" aria-label="기부 완료" onclick="event.stopPropagation()">'+
+     '<div class="gain pop"><p class="sm muted">'+o.name+'에</p><div class="big">+'+g.amt.toLocaleString('ko-KR')+' 온기</div>'+
+     (g.up?'<p style="margin-top:8px"><span class="pill gold">레벨 업</span></p><h3 style="margin-top:6px">Lv.'+L.i+' '+L.name+'이 되었어요</h3>':'<p style="margin-top:8px">Lv.'+L.i+' '+L.name+(L.next?' · 다음 레벨까지 '+won(L.left):'')+'</p>')+'</div>'+
+     '<div class="bar gold" style="margin:14px 0"><span style="width:'+L.pct+'%"></span></div>'+
+     '<p class="sm muted" style="margin-bottom:16px">후원금이 쓰이면 사용 보고를 알림으로 보내드려요. 보통 2주 안에 도착해요.</p>'+
+     '<button class="cta" data-a="close">확인</button></div></div>';
+  }
+  var amts=[3000,5000,10000,30000];
+  return '<div class="scrim" data-a="close"><div class="sheet" role="dialog" aria-label="기부하기" onclick="event.stopPropagation()">'+
+   '<h3>'+o.name+'</h3><p class="sm muted">기부 금액을 골라 주세요</p>'+
+   '<div class="amts">'+amts.map(function(a){return '<button data-a="amt" data-v="'+a+'" aria-pressed="'+(S.amount===a)+'">'+a.toLocaleString('ko-KR')+'원</button>'}).join('')+'</div>'+
+   '<label class="field"><input id="custom" type="number" inputmode="numeric" min="1000" step="1000" placeholder="직접 입력"><span class="muted">원</span></label>'+
+   '<button class="tog" data-a="rec" aria-pressed="'+S.rec+'"><span>매달 같은 금액 정기후원<br><span class="sm muted">언제든 멈출 수 있어요</span></span><span class="sw"></span></button>'+
+   '<button class="cta" id="go" data-a="confirm">'+won(S.amount)+' 기부하기</button>'+
+   '<p class="sm muted" style="text-align:center;margin-top:10px">시제품이라 실제로 결제되지 않아요</p></div></div>';
+}
+function vDock(){
+  if(S.org){return '<div class="in"><button class="cta" data-a="donate">기부하기</button></div>'}
+  var T=[['home','홈','home'],['find','둘러보기','find'],['feed','소식','bell'],['me','내 온기','me']],unread=S.feed.some(function(f){return f.n});
+  return '<div class="in"><nav class="tabs" aria-label="메뉴">'+T.map(function(t){return '<button data-a="tab" data-id="'+t[0]+'"'+(S.tab===t[0]?' aria-current="page"':'')+'>'+icon(t[2])+t[1]+(t[0]==='feed'&&unread?'<i class="dot"></i>':'')+'</button>'}).join('')+'</nav></div>';
+}
+
+function render(){
+  var h;
+  if(S.org)h=vDetail(byId(S.org));
+  else h={home:vHome,find:vExplore,feed:vFeed,me:vMe}[S.tab]();
+  $('view').innerHTML=h;
+  $('dock').innerHTML=vDock();
+  $('sheet').innerHTML=S.sheet?vSheet():'';
+  $('toast').innerHTML=S.toast?'<div class="toast" role="status">'+S.toast+'</div>':'';
+}
+function toast(m){S.toast=m;render();setTimeout(function(){S.toast='';$('toast').innerHTML=''},2400)}
+function go(){window.scrollTo(0,0)}
+
+/* ---------- 동작 ---------- */
+document.addEventListener('click',function(e){
+  var t=e.target.closest('[data-a]');if(!t)return;
+  var a=t.getAttribute('data-a'),id=t.getAttribute('data-id');
+  if(a==='tab'){S.tab=id;S.org=null;render();go()}
+  else if(a==='open'){S.org=id;render();go()}
+  else if(a==='back'){S.org=null;render();go()}
+  else if(a==='cat'){S.cat=id;S.tab='find';S.org=null;render();go()}
+  else if(a==='rank'){S.rank=id;render()}
+  else if(a==='feed'){var f=S.feed[+t.getAttribute('data-i')];f.n=0;save();S.org=f.org;render();go()}
+  else if(a==='donate'){S.sheet={org:S.org};S.amount=10000;S.rec=false;render()}
+  else if(a==='close'){S.sheet=null;render()}
+  else if(a==='amt'){S.amount=+t.getAttribute('data-v');var c=$('custom');if(c)c.value='';syncSheet()}
+  else if(a==='rec'){S.rec=!S.rec;t.setAttribute('aria-pressed',S.rec)}
+  else if(a==='confirm'){
+    if(S.amount<1000){return}
+    var before=level(total()).i,o=byId(S.sheet.org);
+    S.donations.push({org:o.id,amt:S.amount,date:'12월 21일',rec:S.rec});
+    o.raised+=S.amount;o.donors+=1;
+    S.feed.unshift({org:o.id,t:o.name+'에 기부해 주셔서 고마워요',p:won(S.amount)+'이 접수되었어요. 사용 보고는 약 2주 뒤에 알려드려요.',d:'방금',n:1});
+    save();
+    S.sheet={org:o.id,done:{amt:S.amount,up:level(total()).i>before}};render();
+  }
+  else if(a==='reset'){try{localStorage.removeItem(KEY)}catch(x){}location.reload()}
+  else if(a==='theme'){var r=document.documentElement,d=r.getAttribute('data-theme');
+    var dark=d?d==='dark':window.matchMedia('(prefers-color-scheme: dark)').matches;
+    r.setAttribute('data-theme',dark?'light':'dark')}
+});
+document.addEventListener('input',function(e){
+  if(e.target.id==='custom'){S.amount=Math.max(0,Math.floor(+e.target.value||0));syncSheet(true)}
+});
+function syncSheet(typing){
+  var btns=document.querySelectorAll('.amts button');
+  for(var i=0;i<btns.length;i++){btns[i].setAttribute('aria-pressed',!typing&&+btns[i].getAttribute('data-v')===S.amount)}
+  var g=$('go');if(g){g.textContent=S.amount>=1000?won(S.amount)+' 기부하기':'1,000원부터 기부할 수 있어요';g.disabled=S.amount<1000}
+}
+render();
+</script>
+</body>
+</html>
